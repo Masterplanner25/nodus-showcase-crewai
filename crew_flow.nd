@@ -1,0 +1,39 @@
+// crew_flow.nd — a CrewAI hierarchical crew, expressed as a Nodus flow.
+//
+// CrewAI's hierarchical process (crew.py:1489) builds a MANAGER agent that
+// routes every task and DELEGATES downward to capable coworkers via the
+// blocking DelegateWorkTool (base_agent_tools.py:112 — role-matched, synchronous
+// execute_task). It also ships an MCP client (mcp/) and an A2A client (a2a/).
+//
+// Here, with strict Nodus parity:
+//   * Delegation routing   -> nodus-a2a AgentCoordinator.select_agent  (host: delegate)
+//   * Delegated execution  -> agent_call(coworker, ...)  (the blocking nested call, #19)
+//   * Tool use over MCP     -> nodus-mcp McpServer dispatch on the runtime tool
+//                              registry (host: mcp_call -> tools/call)  (#21)
+//
+// The model "Actions" live in the host (host.py); Nodus owns the crew orchestration.
+
+let crew = coroutine(fn() {
+    let objective = crew_goal()
+    print("manager goal: \(objective)")
+
+    // Manager delegates 'research' — the A2A coordinator picks the capable coworker.
+    let researcher = delegate("research", objective)
+    print("manager -> delegate(research) -> \(researcher)")
+    // That coworker uses a tool OVER MCP (a real tools/call through nodus-mcp).
+    let found = mcp_call("research.lookup", objective)
+    print("[\(researcher)] mcp tools/call research.lookup -> \(found["text"])")
+
+    // Manager delegates 'writing' — coordinator selects; agent_call executes it.
+    let writer = delegate("writing", objective)
+    print("manager -> delegate(writing) -> \(writer)")
+    let draft = agent_call(writer, {"goal": objective, "research": found["text"]})
+    let content = draft["result"]["content"]
+    print("[\(writer)] \(headline(content))")
+    write_artifact(workdir(), writer, content)
+
+    print("crew done: delegated to [\(researcher), \(writer)] via A2A coordinator; 1 tool over MCP")
+})
+
+spawn(crew)
+run_loop()
