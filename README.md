@@ -5,10 +5,10 @@ A small, **runnable** demonstration that CrewAI's two headline capabilities —
 strict Nodus (core + companions), using the real `nodus-a2a` and `nodus-mcp`
 packages. A showcase, not a product.
 
-> The audit (`C:\codev\Crewai research\CREWAI_ARCHITECTURAL_AUDIT.md`) found that
+> An architectural audit of CrewAI's source found that
 > CrewAI's hierarchical mode builds a manager that **delegates** to coworkers via
-> a blocking, role-matched `DelegateWorkTool` (§5), wraps an **MCP client**
-> (stdio/SSE/streamable-HTTP, §9), and an **A2A client** on `a2a-sdk` (§16) — but
+> a blocking, role-matched `DelegateWorkTool`, wraps an **MCP client**
+> (stdio/SSE/streamable-HTTP), and an **A2A client** on `a2a-sdk` — but
 > that "the true Runtime layer" lives in CrewAI's closed cloud. Nodus *is* that
 > runtime layer. This shows the delegation + interop pieces running on it.
 
@@ -32,9 +32,9 @@ Five CrewAI mechanisms, five Nodus surfaces:
 | CrewAI mechanism | Nodus surface (real package) |
 |---|---|
 | Hierarchical **delegation** routing (manager → coworker by role) | **`nodus-a2a`** `AgentCoordinator.select_agent` picks the capable, lowest-load agent |
-| **DelegateWorkTool** blocking `execute_task` | **`nodus-a2a-wire`** — the manager sends a bearer-authenticated A2A `SendMessage` to the writer's HTTP endpoint (agent card + codec + transport); cross-process, not in-process (#20) |
-| **MCP client** `tools/list` → `tools/call` over stdio | **`nodus-mcp`** `McpClient` → `StdioTransport` → a separate `McpServer` subprocess; the researcher lists the tool menu and selects, then a genuine client↔server round-trip (#21) |
-| **Memory** scope-path recall (LanceDB scope-paths) | **`nodus-memory`** MAS `build_path` + `search_by_path` — the crew stores findings under `/memory/demo/crew/**` and the writer recalls them by scope glob (#15) |
+| **DelegateWorkTool** blocking `execute_task` | **`nodus-a2a-wire`** — the manager sends a bearer-authenticated A2A `SendMessage` to the writer's HTTP endpoint (agent card + codec + transport); cross-process, not in-process |
+| **MCP client** `tools/list` → `tools/call` over stdio | **`nodus-mcp`** `McpClient` → `StdioTransport` → a separate `McpServer` subprocess; the researcher lists the tool menu and selects, then a genuine client↔server round-trip |
+| **Memory** scope-path recall (LanceDB scope-paths) | **`nodus-memory`** MAS `build_path` + `search_by_path` — the crew stores findings under `/memory/demo/crew/**` and the writer recalls them by scope glob |
 | **Tool auth** on the delegated endpoint | **`nodus-a2a-wire`** `ServerConfig.token_validator` — `/message:send` requires `Authorization: Bearer`; the card advertises the `bearer` security scheme |
 
 ### Run it (no API key needed)
@@ -57,8 +57,9 @@ Actions. Output (`writer.md`) lands in `output/`.
 `LLM_BASE_URL` for an OpenAI-compatible endpoint), and the `writer` in
 `a2a_server.py` calls a real model; the delegation, A2A, and MCP paths are
 unchanged. `CREW_MOCK=1` forces the mock. **`ANTHROPIC_API_KEY` does not work
-today:** nodus-llm 0.2.0 always sends `temperature`, which current Claude models
-reject with a 400.
+today:** nodus-llm 0.2.0 passes an argument that the current `anthropic` SDK
+removed, so the call raises `TypeError`
+([nodus-llm#20](https://github.com/Masterplanner25/nodus-llm/issues/20)).
 
 ---
 
@@ -99,14 +100,13 @@ reject with a 400.
 
 ---
 
-## Honest caveats (per `Nodus_Strict_Ecosystem_Coverage.md`)
+## Honest caveats
 
 - **A2A spans two packages.** Routing uses `nodus-a2a`'s `AgentCoordinator`
   (in-process capability match); delegated *execution* uses **`nodus-a2a-wire`**
   (agent cards, codec, HTTP+JSON transport — the `a2a-sdk` analog). That package
   ships a server and no client, so the host speaks the wire format directly
-  (`a2a_client.py`, stdlib `urllib`). This closes the #20 "bifurcated, in-process only" caveat for the
-  writer path. **Bearer auth is on** (`ServerConfig.token_validator`); the bind host
+  (`a2a_client.py`, stdlib `urllib`). So the writer path is cross-process, not in-process. **Bearer auth is on** (`ServerConfig.token_validator`); the bind host
   is configurable (`A2A_BIND_HOST` / `A2A_CONNECT_HOST`, default loopback) so the
   endpoint *can* serve other machines — though the demo only exercises `127.0.0.1`,
   so true cross-machine delegation is configured but not proven here.
@@ -114,8 +114,8 @@ reject with a 400.
   a real client↔server round-trip, and the transport CrewAI's stdio MCP client uses.
   `nodus-mcp`'s own **HTTP** transport is "MCP-shaped" (single-POST, `server/discover`),
   not official Streamable-HTTP/SSE; production HTTP interop with external clients
-  (Claude/ChatGPT Desktop) rides on the separate `nodus-mcp-server` (#21).
-- **No execution sandbox** around the delegated call; **no budget governor** (#25).
+  (Claude/ChatGPT Desktop) rides on the separate `nodus-mcp-server`.
+- **No execution sandbox** around the delegated call; **no budget governor**.
   The model Actions are mock unless a provider key is set — see NEXT_STEPS.
 
 CrewAI's *gaps* vs its peers — sandboxing, a real scheduler, durable graph
@@ -133,3 +133,8 @@ execution — are exactly the runtime layer Nodus supplies and CrewAI offloads.
 | `NEXT_STEPS.md` | Remaining fidelity: cross-machine A2A + bearer auth, tools/memory. |
 | `test_showcase.py` | Runs the demo end to end and checks what it printed. CI runs it. |
 | `output/` | Generated artifact. |
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) to report a
+vulnerability. MIT, see [LICENSE](LICENSE).
