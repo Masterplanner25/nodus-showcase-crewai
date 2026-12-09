@@ -55,6 +55,30 @@ def test_the_writer_artifact_carries_the_research(run):
     assert "3 sources found" in text
 
 
+def test_a_failing_writer_fails_the_run(tmp_path):
+    # It printed "OK" and exited 0.
+    for src in SOURCES:
+        shutil.copy(src, tmp_path)
+    (tmp_path / "broken.py").write_text(
+        "import a2a_client, host\n"
+        "real = a2a_client.send_message\n"
+        "def send(url, tool, args, *, token=None):\n"
+        "    if token:\n"                            # not the auth probe, which sends none
+        "        raise RuntimeError('model is down')\n"
+        "    return real(url, tool, args)\n"
+        "a2a_client.send_message = send\n"
+        "raise SystemExit(host.main())\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "broken.py"], cwd=tmp_path, timeout=120, capture_output=True, text=True,
+        encoding="utf-8", env={**os.environ, "CREW_MOCK": "1", "PYTHONIOENCODING": "utf-8"},
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "the writer failed: model is down" in proc.stderr
+    assert "FLOW ERROR:" in proc.stderr
+    assert "OK. Artifacts" not in proc.stdout
+
+
 @pytest.mark.parametrize("src", [p for p in SOURCES if p.suffix == ".py" and p.name != "test_showcase.py"],
                          ids=lambda p: p.name)
 def test_imports_do_not_depend_on_one_machine(src):

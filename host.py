@@ -137,7 +137,12 @@ def main() -> int:
               file=sys.stderr)
         enriched = dict(payload)
         enriched["context"] = [n.content for n in recalled]
-        return a2a_client.send_message(a2a_url, "writer.compose", enriched, token=a2a_token)
+        try:
+            return a2a_client.send_message(a2a_url, "writer.compose", enriched, token=a2a_token)
+        except Exception as exc:
+            # The flow would report only that it could not index the missing result.
+            print(f"[a2a] the writer failed: {exc}", file=sys.stderr)
+            raise
 
     register_agent("writer", writer_over_a2a, description="writer coworker (delegated over A2A wire)")
     register_agent("reviewer", reviewer, description="reviewer coworker (in-process)")
@@ -235,8 +240,10 @@ def main() -> int:
     sys.stdout.write(result.get("stdout", ""))
     if result.get("stderr"):
         sys.stderr.write(result["stderr"])
-    if not result.get("ok", False):
-        print("FLOW ERROR:", result.get("error"), file=sys.stderr)
+    # The flow runs in a spawned coroutine, and a failure there leaves `ok` true.
+    if not result.get("ok", False) or result.get("spawned_errors"):
+        errors = [result["error"]] if result.get("error") else result.get("spawned_errors", [])
+        print("FLOW ERROR:", "; ".join(e["message"] for e in errors), file=sys.stderr)
         return 1
     print(f"\nOK. Artifacts in: {OUTPUT_DIR}")
     return 0
