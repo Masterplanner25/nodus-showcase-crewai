@@ -2,7 +2,7 @@
 
 **Status:** Steps 1–4 DONE (real LLM, MCP stdio transport, cross-process A2A with
 bearer auth, `tools/list` selection, scope-addressed memory). Remaining: semantic
-memory recall (#15), true multi-host delegation, and Skills. Every deepening kept
+memory recall, true multi-host delegation, and Skills. Every deepening kept
 `crew_flow.nd` byte-for-byte unchanged — the orchestration was already complete in
 Nodus; only the host wiring deepened.
 
@@ -30,7 +30,7 @@ The writer coworker now runs behind the real **`nodus-a2a-wire`** adapter:
 - `host.py` fetches the writer's agent card (`GET /.well-known/agent-card.json`),
   then the `writer` agent handler proxies `agent_call` into a real A2A
   `SendMessage` (`a2a_client.py`, stdlib `urllib`) — cross-process, over the wire.
-- This closes the #20 "bifurcated, in-process only" caveat for the writer path.
+- The writer path is now cross-process, not in-process.
 - **Bearer auth — ✅ DONE.** `ServerConfig.token_validator` gates `/message:send`;
   the host shares a per-run token via env, sends `Authorization: Bearer`, and probes
   that an unauthenticated POST returns HTTP 401. The card advertises `bearer`.
@@ -48,7 +48,7 @@ The writer coworker now runs behind the real **`nodus-a2a-wire`** adapter:
   (`/memory/demo/crew/{type}/{id}`); before the writer runs, the crew namespace is
   recalled by scope glob (`search_by_path("/memory/demo/crew/**", "demo")`) and the
   result is passed into the A2A `SendMessage`. Deterministic path matching, no
-  embedder. **Still open (#15):** semantic recall (needs an `EmbeddingProvider`).
+  embedder. **Still open:** semantic recall (needs an `EmbeddingProvider`).
 - **Skills progressive-disclosure — deferred.** No Nodus equivalent yet; if absorbed,
   it belongs in a Nodus tool/skill library, not this flow.
 
