@@ -4,7 +4,7 @@ host.py — embedding harness for crew_flow.nd.
 Wires real Nodus companion libraries to show CrewAI parity:
   * nodus-a2a   — AgentCoordinator routes delegation by capability (the "who"),
                   AND the writer coworker is delegated to OVER THE WIRE: the
-                  nodus-a2a wire adapter (agent card + HTTP+JSON transport) runs
+                  nodus-a2a-wire adapter (agent card + HTTP+JSON transport) runs
                   in a2a_server.py, and the manager sends it a real A2A
                   SendMessage instead of an in-process agent_call.
   * nodus-mcp   — an McpClient drives a real tools/call over a stdio transport to
@@ -17,7 +17,8 @@ Wires real Nodus companion libraries to show CrewAI parity:
 A deterministic mock LLM drives the coworker Actions, so it runs with no API key.
 
 Run:
-    PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/python.exe" host.py
+    pip install -r requirements.txt
+    python host.py
 
 Env knobs:
     CREW_GOAL        = the crew's goal (default: a short market brief)
@@ -27,6 +28,7 @@ Env knobs:
     A2A_CONNECT_HOST = host the client dials (default 127.0.0.1; set to the server IP)
 """
 
+import atexit
 import json
 import os
 import secrets
@@ -34,22 +36,15 @@ import subprocess
 import sys
 import urllib.error
 
-# Dev source must win; the companion packages live in separate repos.
-sys.path.insert(0, "C:/dev/Coding Language/src")
-sys.path.insert(0, "C:/dev/nodus-a2a")        # flat layout -> import nodus_a2a (COORDINATION layer)
-sys.path.insert(0, "C:/dev/nodus-mcp/src")    # where=["src"] -> import nodus_mcp
-sys.path.insert(0, "C:/dev/nodus-memory")     # flat layout -> import nodus_memory
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # local a2a_client, llm_provider
-
-import a2a_client                                                   # noqa: E402
-from nodus.runtime.embedding import NodusRuntime                     # noqa: E402
-from nodus.services.agent_runtime import register_agent, unregister_agent  # noqa: E402
-from nodus_a2a.registry import AgentRegistry, AgentCapabilitySet     # noqa: E402
-from nodus_a2a.coordinator import AgentCoordinator                   # noqa: E402
-from nodus_a2a.delegation import DelegationRequest                   # noqa: E402
-from nodus_mcp.client import McpClient                               # noqa: E402
-from nodus_mcp.stdio import StdioTransport                           # noqa: E402
-from nodus_memory import InMemoryStore, MemoryNode, build_path       # noqa: E402
+import a2a_client
+from nodus.runtime.embedding import NodusRuntime
+from nodus.services.agent_runtime import register_agent, unregister_agent
+from nodus_a2a.registry import AgentRegistry, AgentCapabilitySet
+from nodus_a2a.coordinator import AgentCoordinator
+from nodus_a2a.delegation import DelegationRequest
+from nodus_mcp.client import McpClient
+from nodus_mcp.stdio import StdioTransport
+from nodus_memory import InMemoryStore, MemoryNode, build_path
 
 # Crew memory scope (MAS): /memory/{tenant}/crew/{type}/{id}. Mirrors CrewAI's
 # LanceDB scope-paths — deterministic scope-addressed recall, no embedder needed.
@@ -82,6 +77,9 @@ def start_a2a_server(token: str) -> tuple[subprocess.Popen, str]:
         [sys.executable, os.path.join(HERE, "a2a_server.py")],
         stdout=subprocess.PIPE, env=env, text=True,
     )
+    # The server never exits on its own, so a setup failure before main()'s
+    # try/finally (a failed MCP connect, say) would leave it running.
+    atexit.register(proc.terminate)
     line = proc.stdout.readline().strip()   # blocks until 'PORT <n>'
     if not line.startswith("PORT "):
         proc.terminate()

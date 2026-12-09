@@ -2,12 +2,12 @@
 llm_provider.py — select a nodus-llm provider from the environment.
 
 Returns (chat, label): chat(system, user) -> str, and a "provider:model" label.
-Returns (None, None) when no provider is configured or its SDK is missing, so the
-caller falls back to its deterministic mock.
+Returns (None, None) when no provider is configured, or nodus-llm or the provider's
+SDK is missing, so the caller falls back to its deterministic mock.
 
 Env (first match wins):
-    ANTHROPIC_API_KEY -> anthropic   (pip install anthropic)
-    OPENAI_API_KEY    -> openai      (pip install openai)
+    ANTHROPIC_API_KEY -> anthropic   (pip install "nodus-llm[anthropic]")
+    OPENAI_API_KEY    -> openai      (pip install "nodus-llm[openai]")
     LLM_BASE_URL      -> compat      (local / OpenAI-compatible endpoint)
 Optional: LLM_MODEL overrides the model id.
 """
@@ -15,12 +15,8 @@ Optional: LLM_MODEL overrides the model id.
 import os
 import sys
 
-sys.path.insert(0, r"C:\dev\nodus-llm")
-
 
 def get_chat():
-    from nodus_llm.profile import CredentialProfile
-
     prov = key = model = base = None
     if os.environ.get("ANTHROPIC_API_KEY"):
         prov, key, model = "anthropic", os.environ["ANTHROPIC_API_KEY"], os.environ.get("LLM_MODEL", "claude-opus-4-8")
@@ -31,17 +27,19 @@ def get_chat():
     else:
         return None, None
 
-    profile = CredentialProfile(id="primary", provider=prov, api_key=key, model=model, base_url=base)
     try:
+        from nodus_llm.profile import CredentialProfile
+
         if prov == "anthropic":
             from nodus_llm.providers.anthropic import AnthropicProvider as P
         elif prov == "openai":
             from nodus_llm.providers.openai import OpenAIProvider as P
         else:
             from nodus_llm.providers.compat import OpenAICompatProvider as P
-        provider = P(profile)
+        provider = P(CredentialProfile(id="primary", provider=prov, api_key=key,
+                                       model=model, base_url=base))
     except ImportError as exc:
-        print(f"[llm] provider SDK missing -> using mock: {exc}", file=sys.stderr)
+        print(f"[llm] nodus-llm or provider SDK missing -> using mock: {exc}", file=sys.stderr)
         return None, None
 
     def chat(system: str, user: str) -> str:

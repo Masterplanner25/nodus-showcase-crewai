@@ -12,21 +12,15 @@ resolves + invokes it through `runtime.tool_registry` on every `tools/call`.
 
 Run standalone (for a manual REPL, e.g. `nodus-mcp connect` won't reach stdio —
 this is spawned, not bound to a port):
-    PYTHONPATH="C:/dev/Coding Language/src" python mcp_server.py   # then feed JSON-RPC on stdin
+    python mcp_server.py   # then feed JSON-RPC on stdin
 """
 
 import contextlib
 import sys
 
-# Dev source must win; nodus-mcp lives in a separate repo. host.py's env is
-# inherited by this child, but we set the path explicitly so the server also
-# runs when launched by hand.
-sys.path.insert(0, "C:/dev/Coding Language/src")
-sys.path.insert(0, "C:/dev/nodus-mcp/src")
-
-from nodus.runtime.embedding import NodusRuntime            # noqa: E402
-from nodus_mcp.server import McpServer                      # noqa: E402
-from nodus_mcp.server_transport import StdioServerTransport  # noqa: E402
+from nodus.runtime.embedding import NodusRuntime
+from nodus_mcp.server import McpServer
+from nodus_mcp.server_transport import StdioServerTransport
 
 
 # ---- the research tools — a small menu so the client's tools/list has to *select*.

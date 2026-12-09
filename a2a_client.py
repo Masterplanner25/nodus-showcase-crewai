@@ -1,12 +1,9 @@
 """
 a2a_client.py — a minimal A2A 1.0 wire client (stdlib urllib only).
 
-The nodus-a2a wire adapter ships a real *server* (A2AHttpServer) but no client
-class, so a faithful client is an HTTP POST of A2A-shaped JSON that the server's
-real codec decodes — exactly what an a2a-sdk-style client does. Speaking the wire
-format by hand here (rather than importing the wire `nodus_a2a`) also keeps the
-host process free of a package-name clash: the host already imports the
-*coordination* `nodus_a2a` (AgentCoordinator) for delegation routing.
+nodus-a2a-wire ships a real *server* (A2AHttpServer) but no client class, so a
+faithful client is an HTTP POST of A2A-shaped JSON that the server's real codec
+decodes — exactly what an a2a-sdk-style client does.
 
 Wire shapes (A2A 1.0 / HTTP+JSON):
   GET  /.well-known/agent-card.json         -> AgentCard

@@ -1,0 +1,6 @@
+# Floors are the versions this was last run against. No caps.
+nodus-lang>=6.5.0
+nodus-a2a>=0.2.0
+nodus-a2a-wire>=0.3.0
+nodus-mcp>=0.1.9
+nodus-memory>=0.2.0
