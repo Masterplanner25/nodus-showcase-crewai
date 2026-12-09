@@ -32,39 +32,33 @@ Five CrewAI mechanisms, five Nodus surfaces:
 | CrewAI mechanism | Nodus surface (real package) |
 |---|---|
 | Hierarchical **delegation** routing (manager → coworker by role) | **`nodus-a2a`** `AgentCoordinator.select_agent` picks the capable, lowest-load agent |
-| **DelegateWorkTool** blocking `execute_task` | **`nodus-a2a` wire adapter** — the manager sends a bearer-authenticated A2A `SendMessage` to the writer's HTTP endpoint (agent card + codec + transport); cross-process, not in-process (#20) |
+| **DelegateWorkTool** blocking `execute_task` | **`nodus-a2a-wire`** — the manager sends a bearer-authenticated A2A `SendMessage` to the writer's HTTP endpoint (agent card + codec + transport); cross-process, not in-process (#20) |
 | **MCP client** `tools/list` → `tools/call` over stdio | **`nodus-mcp`** `McpClient` → `StdioTransport` → a separate `McpServer` subprocess; the researcher lists the tool menu and selects, then a genuine client↔server round-trip (#21) |
 | **Memory** scope-path recall (LanceDB scope-paths) | **`nodus-memory`** MAS `build_path` + `search_by_path` — the crew stores findings under `/memory/demo/crew/**` and the writer recalls them by scope glob (#15) |
-| **Tool auth** on the delegated endpoint | **`nodus-a2a`** `ServerConfig.token_validator` — `/message:send` requires `Authorization: Bearer`; the card advertises the `bearer` security scheme |
+| **Tool auth** on the delegated endpoint | **`nodus-a2a-wire`** `ServerConfig.token_validator` — `/message:send` requires `Authorization: Bearer`; the card advertises the `bearer` security scheme |
 
 ### Run it (no API key needed)
 
-```powershell
-cd C:\codev\nodus-showcase-crewai
-PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/python.exe" host.py
+Python 3.11 or newer. Every dependency is on PyPI:
+
+```bash
+git clone https://github.com/Masterplanner25/nodus-showcase-crewai.git
+cd nodus-showcase-crewai
+pip install -r requirements.txt
+python host.py
 ```
 
-The harness puts the *coordination* `nodus-a2a` (`C:\dev\nodus-a2a`) and
-`nodus-mcp` (`C:\dev\nodus-mcp\src`) on the path, then spawns **two child
-processes**: `mcp_server.py` (the MCP server, reached with a real `McpClient`
+The harness spawns **two child processes**: `mcp_server.py` (the MCP server, reached with a real `McpClient`
 over stdio) and `a2a_server.py` (the writer's A2A endpoint, reached with a real
 A2A `SendMessage` over HTTP). A deterministic mock LLM drives the coworker
 Actions. Output (`writer.md`) lands in `output/`.
 
-**One-time setup — the A2A wire adapter.** The writer endpoint runs the *original*
-nodus-a2a wire protocol layer, which the local package later replaced with the
-coordination layer. Check it out to a git worktree at the path `a2a_server.py`
-expects:
-
-```powershell
-cd C:\dev\nodus-a2a
-git worktree add C:\codev\nodus-a2a-wire 10746ce   # the wire-adapter commit
-```
-
-**Real model (wired):** set a provider env var and the `writer` (in `a2a_server.py`)
-and `reviewer` coworkers call a real model via `nodus-llm`; the delegation, A2A,
-and MCP paths are unchanged. `pip install anthropic; $env:ANTHROPIC_API_KEY="..."; python host.py`.
-`CREW_MOCK=1` forces the mock.
+**Real model (wired):** `pip install "nodus-llm[openai]"`, set `OPENAI_API_KEY` (or
+`LLM_BASE_URL` for an OpenAI-compatible endpoint), and the `writer` in
+`a2a_server.py` calls a real model; the delegation, A2A, and MCP paths are
+unchanged. `CREW_MOCK=1` forces the mock. **`ANTHROPIC_API_KEY` does not work
+today:** nodus-llm 0.2.0 always sends `temperature`, which current Claude models
+reject with a 400.
 
 ---
 
@@ -85,8 +79,8 @@ and MCP paths are unchanged. `pip install anthropic; $env:ANTHROPIC_API_KEY="...
   `AgentRegistry.find_capable` (capability subset + lowest load) — exactly CrewAI's
   role-match-and-pick, minus the closed cloud.
 - **Delegated execution is a real, authenticated A2A wire round-trip.** The writer
-  coworker runs in a separate process (`a2a_server.py`) behind `nodus-a2a`'s wire
-  adapter — `A2AHttpServer` with the real agent card, codec, and HTTP+JSON transport.
+  coworker runs in a separate process (`a2a_server.py`) behind the
+  `nodus-a2a-wire` adapter — `A2AHttpServer` with the real agent card, codec, and HTTP+JSON transport.
   The host fetches the writer's **agent card** (`GET /.well-known/agent-card.json`),
   then `agent_call(writer, ...)` dispatches through a client proxy that POSTs an A2A
   `SendMessage` (a `DataPart` tool-call envelope) to `/message:send` with an
@@ -107,14 +101,11 @@ and MCP paths are unchanged. `pip install anthropic; $env:ANTHROPIC_API_KEY="...
 
 ## Honest caveats (per `Nodus_Strict_Ecosystem_Coverage.md`)
 
-- **A2A now spans both layers, from two repos.** Routing uses the local Tier-2
-  `AgentCoordinator` (in-process capability match); delegated *execution* uses the
-  original `nodus-a2a` **wire protocol** (agent cards, codec, HTTP+JSON transport —
-  the `a2a-sdk` analog), which the local package later replaced. The demo runs the
-  wire adapter from a git worktree (commit `10746ce`); because both layers share the
-  package name `nodus_a2a`, the wire server runs in its own process and the host's
-  A2A client speaks the wire format directly (`a2a_client.py`, stdlib `urllib`) to
-  avoid the clash. This closes the #20 "bifurcated, in-process only" caveat for the
+- **A2A spans two packages.** Routing uses `nodus-a2a`'s `AgentCoordinator`
+  (in-process capability match); delegated *execution* uses **`nodus-a2a-wire`**
+  (agent cards, codec, HTTP+JSON transport — the `a2a-sdk` analog). That package
+  ships a server and no client, so the host speaks the wire format directly
+  (`a2a_client.py`, stdlib `urllib`). This closes the #20 "bifurcated, in-process only" caveat for the
   writer path. **Bearer auth is on** (`ServerConfig.token_validator`); the bind host
   is configurable (`A2A_BIND_HOST` / `A2A_CONNECT_HOST`, default loopback) so the
   endpoint *can* serve other machines — though the demo only exercises `127.0.0.1`,
@@ -137,7 +128,8 @@ execution — are exactly the runtime layer Nodus supplies and CrewAI offloads.
 | `crew_flow.nd` | The Nodus flow — manager delegates, coworker uses an MCP tool, writer executes. Frozen; unchanged since v1. |
 | `host.py` | The orchestrator: A2A `AgentCoordinator` routing, an `McpClient` over stdio, `nodus-memory` scope store, the writer A2A client proxy; spawns both server subprocesses; mock/real LLM. |
 | `mcp_server.py` | The MCP **server** subprocess — a `NodusRuntime` serving `research.lookup` + two more tools over `StdioServerTransport`. |
-| `a2a_server.py` | The writer's A2A **endpoint** subprocess — `nodus-a2a`'s wire adapter (`A2AHttpServer`) serving `writer.compose`. |
+| `a2a_server.py` | The writer's A2A **endpoint** subprocess — `nodus-a2a-wire`'s `A2AHttpServer` serving `writer.compose`. |
 | `a2a_client.py` | A minimal A2A 1.0 wire **client** (stdlib `urllib`): agent-card discovery + `SendMessage`. |
 | `NEXT_STEPS.md` | Remaining fidelity: cross-machine A2A + bearer auth, tools/memory. |
+| `test_showcase.py` | Runs the demo end to end and checks what it printed. CI runs it. |
 | `output/` | Generated artifact. |

@@ -10,7 +10,7 @@ Nodus; only the host wiring deepened.
 `host.py` auto-selects real `nodus-llm` coworker handlers (`make_coworker` +
 `COWORKER_SYSTEM`) when a provider env var is set, else the mock (via the shared
 `llm_provider.py`); `CREW_MOCK=1` forces mock. The research tool stays
-deterministic. Run real: `pip install anthropic; $env:ANTHROPIC_API_KEY="..."; python host.py`.
+deterministic. To run it for real, see the README.
 
 ## 2. MCP over a real transport (client → server) — ✅ DONE
 `mcp_call` no longer dispatches in-process. `mcp_server.py` runs a `NodusRuntime`
@@ -24,16 +24,12 @@ the real codec + transport to the subprocess — matching CrewAI's stdio MCP cli
   own HTTP transport (which is "MCP-shaped", TD-007).
 
 ## 3. Cross-process A2A (the wire protocol) — ✅ DONE
-The writer coworker now runs behind the real `nodus-a2a` **wire adapter**:
+The writer coworker now runs behind the real **`nodus-a2a-wire`** adapter:
 - `a2a_server.py` runs `A2AHttpServer` (agent card + `codec.py` + HTTP+JSON
-  `transport.py`, from the wire-adapter commit `10746ce` in a git worktree at
-  `C:/codev/nodus-a2a-wire`) and serves `writer.compose`.
+  `transport.py`) and serves `writer.compose`.
 - `host.py` fetches the writer's agent card (`GET /.well-known/agent-card.json`),
   then the `writer` agent handler proxies `agent_call` into a real A2A
   `SendMessage` (`a2a_client.py`, stdlib `urllib`) — cross-process, over the wire.
-- Because the wire adapter and the coordination layer share the package name
-  `nodus_a2a`, the wire server runs in its own process; the host client speaks the
-  wire format directly rather than importing the wire package (avoids the clash).
 - This closes the #20 "bifurcated, in-process only" caveat for the writer path.
 - **Bearer auth — ✅ DONE.** `ServerConfig.token_validator` gates `/message:send`;
   the host shares a per-run token via env, sends `Authorization: Bearer`, and probes

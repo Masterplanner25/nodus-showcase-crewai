@@ -1,17 +1,13 @@
 """
 a2a_server.py — the `writer` coworker, exposed as a real A2A wire endpoint.
 
-host.py spawns this as a child process. It runs nodus-a2a's *wire adapter*
+host.py spawns this as a child process. It runs the *nodus-a2a-wire* adapter
 (agent cards, codec, HTTP+JSON transport — the a2a-sdk analog) and serves the
 `writer.compose` tool over A2A 1.0. The manager (host) then delegates to the
 writer *over the wire* via a SendMessage, instead of an in-process agent_call.
-This closes the #20 "bifurcated, in-process only" caveat for the demo.
 
-The wire adapter is the original nodus-a2a protocol layer, checked out to a git
-worktree at `C:/codev/nodus-a2a-wire` (commit 10746ce). The local
-`C:/dev/nodus-a2a` package was later replaced by the coordination layer, so the
-wire adapter and the coordinator now have the same package name (`nodus_a2a`);
-running the wire server in its own process keeps the two from colliding.
+Two packages, two modules: `nodus-a2a-wire` (`nodus_a2a_wire`) is this protocol
+adapter; `nodus-a2a` (`nodus_a2a`) is the coordinator host.py routes with.
 
 Protocol: binds an ephemeral port, prints `PORT <n>` to stdout so the parent can
 find it, then serves until terminated. The model Action (mock/real LLM) is
@@ -22,12 +18,7 @@ import os
 import sys
 import time
 
-# The wire adapter lives in a sibling worktree; it is standalone (no nodus dep).
-# llm_provider.py is shared with the host for real-LLM mode.
-sys.path.insert(0, "C:/codev/nodus-a2a-wire/src")   # wire nodus_a2a
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # llm_provider
-
-from nodus_a2a import A2AHttpServer, ServerConfig   # noqa: E402
+from nodus_a2a_wire import A2AHttpServer, ServerConfig
 
 
 # ---- the writer Action (same behaviour as the in-process mock, now server-side)
