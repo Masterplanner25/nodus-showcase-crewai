@@ -6,7 +6,7 @@ Returns (None, None) when no provider is configured, or nodus-llm or the provide
 SDK is missing, so the caller falls back to its deterministic mock.
 
 Env (first match wins):
-    ANTHROPIC_API_KEY -> anthropic   (pip install "nodus-llm[anthropic]")
+    ANTHROPIC_API_KEY -> anthropic   (pip install "nodus-llm[anthropic]>=0.3.0")
     OPENAI_API_KEY    -> openai      (pip install "nodus-llm[openai]")
     LLM_BASE_URL      -> compat      (local / OpenAI-compatible endpoint)
 Optional: LLM_MODEL overrides the model id.

@@ -53,13 +53,16 @@ over stdio) and `a2a_server.py` (the writer's A2A endpoint, reached with a real
 A2A `SendMessage` over HTTP). A deterministic mock LLM drives the coworker
 Actions. Output (`writer.md`) lands in `output/`.
 
-**Real model (wired):** `pip install "nodus-llm[openai]"`, set `OPENAI_API_KEY` (or
-`LLM_BASE_URL` for an OpenAI-compatible endpoint), and the `writer` in
-`a2a_server.py` calls a real model; the delegation, A2A, and MCP paths are
-unchanged. `CREW_MOCK=1` forces the mock. **`ANTHROPIC_API_KEY` does not work
-today:** nodus-llm 0.2.0 passes an argument that the current `anthropic` SDK
-removed, so the call raises `TypeError`
-([nodus-llm#20](https://github.com/Masterplanner25/nodus-llm/issues/20)).
+**Real model (wired):** set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `LLM_BASE_URL`
+for an OpenAI-compatible endpoint, and the `writer` in `a2a_server.py` calls a real
+model through `nodus-llm`; the delegation, A2A, and MCP paths are unchanged.
+Install the matching provider first, 0.3.0 or newer for Claude:
+
+```bash
+pip install "nodus-llm[anthropic]>=0.3.0"   # or "nodus-llm[openai]"
+```
+
+`CREW_MOCK=1` forces the mock.
 
 ---
 
